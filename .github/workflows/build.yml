@@ -38,10 +38,10 @@ jobs:
             const {owner, repo} = context.repo;
             const res = await github.rest.repos.listReleases({owner, repo, per_page: 100});
             const versions = res.data
-              .map(r => r.tag_name.match(/^v(\d+)\.(\d+)$/))
+              .map(r => r.tag_name.match(/^v(\\d+)\\.(\\d+)$/))
               .filter(Boolean)
               .map(m => [Number(m[1]), Number(m[2])]);
-            let major = 0, minor = 0;
+            let major = 0, minor = 1;
             if (versions.length) {
               versions.sort((a,b) => b[0]-a[0] || b[1]-a[1]);
               major = versions[0][0];
@@ -86,7 +86,7 @@ jobs:
           clangxx="$(find "$OO_PS4_TOOLCHAIN" -type f -name clang++ -print -quit)"
           lld="$(find "$OO_PS4_TOOLCHAIN" -type f -name ld.lld -print -quit)"
           make CXX="${clangxx:-clang++}" LD="${lld:-ld.lld}" VERSION="${{ steps.version.outputs.sfo_version }}"
-          pkg="IV0000-ORBT00001_00-ORBITCRAFT00001.pkg"
+          pkg="IV0000-ORBT00001_00-ORBITCRAFT000001.pkg"
           test -s "$pkg"
           "$OO_PS4_TOOLCHAIN/bin/linux/PkgTool.Core" pkg_validate --verbose "$pkg"
           "$OO_PS4_TOOLCHAIN/bin/linux/PkgTool.Core" pkg_listentries "$pkg" > pkg-entries.txt

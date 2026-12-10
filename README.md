@@ -6,7 +6,7 @@ This is not a Bedrock port, browser clone, remote-play client, or Linux desktop 
 
 ## Current status
 
-**v0.6 development — SDL2 graphics capability probe added; awaiting GitHub Actions build and PS4 hardware verification. Java runtime and Minecraft support are not yet implemented.**
+**v0.8 development — Java 8 runtime foundation added.** The app creates a dedicated Java 8 runtime location, writes runtime metadata and a small `Hello.java` test program, and checks whether an externally supplied Orbis Java 8 runtime is present. It does not bundle a Java VM or execute Java bytecode yet; a compatible PS4 OpenJDK 8 port is still required.
 
 The first engineering target is a reproducible OpenOrbis-based native build. The initial app is a minimal SDL2-based PS4 startup shell using the same OpenOrbis + SDL2 build and packaging pattern as the working PS4 Calculator project. This is only the native app foundation; it does not prove that a Java VM, LWJGL, or Minecraft can run.
 
@@ -51,21 +51,19 @@ The workflow builds and validates the PKG, uploads an artifact, and publishes se
 
 ## Milestones
 
-| Version | Target |
+| Version | Target / status |
 |---|---|
-| v0.1 | Native PS4 app foundation and installable PKG, verified on hardware |
+| v0.1 | Native PS4 app foundation |
 | v0.2 | Launcher shell and navigation |
-| v0.3 | Create and scan the Minecraft-like HDD directory layout (PS4 verified in v0.4) |
-| v0.4 | Java runtime integration investigation |
-| v0.5 | Execute a Java test program on PS4 |
-| v0.6 | SDL2 accelerated-renderer, texture-upload, render-target, and animated textured-quad proof of concept |
-| v0.7 | Minecraft 1.8.9 client integration |
-| v0.8 | Reach the Minecraft main menu |
-| v0.9 | Local profile and world loading |
-| v1.0 | Playable Minecraft Java 1.8.9 single-player |
+| v0.3 | Initial instance-folder setup |
+| v0.4 | Corrected and PS4-verified data-folder creation |
+| v0.5–v0.7 | Launcher and graphics groundwork; no Java VM execution |
+| v0.8 | Java 8 runtime directory, metadata, version detection, and Hello.java test source |
+| v0.9 | Integrate a compatible Orbis Java 8 VM and execute the Java test on PS4 |
+| v1.0 | Playable Minecraft Java 1.8.9 single-player, only after runtime and graphics compatibility are proven |
 | v1.1+ | Controller, mod management, and performance work |
 
-Milestones are goals, not compatibility claims. A milestone is complete only after its acceptance test passes.
+Milestones are goals, not compatibility claims. A successful native PKG build proves packaging only. A Java runtime is considered working only after a Java 8 VM starts on the console and runs the test program successfully.
 
 ## Licensing and game files
 

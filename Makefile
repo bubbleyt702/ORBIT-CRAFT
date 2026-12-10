@@ -14,7 +14,7 @@ LDFLAGS := -m elf_x86_64 -pie --script $(TOOLCHAIN)/link.x --eh-frame-hdr -L$(TO
 SOURCES := $(wildcard src/*.cpp)
 OBJECTS := $(patsubst src/%.cpp,$(INTDIR)/%.o,$(SOURCES))
 ASSETS := $(shell find assets -type f ! -name 'icon0.svg' 2>/dev/null | LC_ALL=C sort)
-MODULES := $(wildcard sce_module/*)
+MODULES := $(filter-out sce_module/.gitkeep,$(wildcard sce_module/*))
 
 all: $(CONTENT_ID).pkg
 

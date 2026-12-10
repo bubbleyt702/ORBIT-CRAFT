@@ -1,1 +1,76 @@
-# ORBIT-CRAFT
+# ORBIT CRAFT
+
+ORBIT CRAFT is an experimental native PlayStation 4 launcher/runtime project whose long-term goal is to run **Minecraft: Java Edition 1.8.9** locally on a jailbroken PS4.
+
+This is not a Bedrock port, browser clone, remote-play client, or Linux desktop wrapper. The project is being developed as native PS4 homebrew, with a Java runtime and graphics compatibility layer investigated as separate components.
+
+## Current status
+
+**Early foundation — not playable yet.**
+
+The first engineering target is a reproducible OpenOrbis-based native build. A successful native build only proves that our PS4 application can be compiled; it does not prove that a Java VM, LWJGL, or Minecraft can run.
+
+## Target platform
+
+- Console: PlayStation 4 (initial hardware testing: PS4 Slim)
+- Build system: GitHub Actions
+- Native toolchain: OpenOrbis PS4 Toolchain
+- Initial game target: Minecraft Java Edition 1.8.9
+- Initial runtime goal: offline single-player with a persistent local profile
+
+## Data layout
+
+The launcher will use a Minecraft-like directory layout under `/data/ORBIT CRAFT/`:
+
+```text
+/data/ORBIT CRAFT/
+├── assets/
+├── libraries/
+├── versions/
+└── instance/
+    └── 1.8.9/
+        ├── mods/
+        ├── config/
+        ├── saves/
+        ├── resourcepacks/
+        ├── shaderpacks/
+        ├── screenshots/
+        ├── logs/
+        ├── crash-reports/
+        ├── options.txt
+        └── instance.json
+```
+
+Each Minecraft version gets its own isolated instance directory. Shared game assets and libraries stay at the root. Worlds, mods, settings, resource packs, and logs remain per-instance.
+
+## Build
+
+Pushes to `main` and manual workflow runs use GitHub Actions with the OpenOrbis toolchain. Build artifacts are attached to the workflow run.
+
+The early CI bootstrap produces a native PS4 executable artifact. PKG packaging and a tested on-console v0.1 release are separate acceptance steps; neither is claimed complete until verified.
+
+## Milestones
+
+| Version | Target |
+|---|---|
+| v0.1 | Native PS4 app foundation and installable PKG, verified on hardware |
+| v0.2 | Launcher shell and navigation |
+| v0.3 | Create and scan the Minecraft-like HDD directory layout |
+| v0.4 | Java runtime integration investigation |
+| v0.5 | Execute a Java test program on PS4 |
+| v0.6 | Graphics backend proof of concept |
+| v0.7 | Minecraft 1.8.9 client integration |
+| v0.8 | Reach the Minecraft main menu |
+| v0.9 | Local profile and world loading |
+| v1.0 | Playable Minecraft Java 1.8.9 single-player |
+| v1.1+ | Controller, mod management, and performance work |
+
+Milestones are goals, not compatibility claims. A milestone is complete only after its acceptance test passes.
+
+## Licensing and game files
+
+The ORBIT CRAFT source is MIT-licensed. Minecraft is proprietary software: this repository will not redistribute Minecraft game JARs, assets, or other copyrighted game files. Users must supply game files they are legally entitled to use.
+
+## Important technical risks
+
+The largest unknowns are a compatible Java runtime for Orbis, native library compatibility, and adapting Minecraft's legacy LWJGL/OpenGL expectations to a PS4 graphics/input backend. A desktop Java launcher or desktop LWJGL library cannot simply be copied to the console.

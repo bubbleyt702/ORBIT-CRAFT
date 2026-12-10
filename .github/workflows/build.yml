@@ -118,7 +118,7 @@ jobs:
             const fileName = `ORBIT-CRAFT-${version}.pkg`;
             const release = await github.rest.repos.createRelease({
               owner, repo, tag_name: version, name: `ORBIT CRAFT ${version}`,
-              body: `ORBIT CRAFT ${version}\\n\\nNative PS4 launcher foundation. Java runtime and Minecraft support are not yet implemented.`,
+              body: `ORBIT CRAFT ${version}\\n\\nSDL2 graphics backend proof of concept: renderer capability detection, texture upload, render-target test, and animated textured-quad draw test. This does not yet implement OpenGL/LWJGL or run Minecraft.`,
               target_commitish: context.payload.repository.default_branch,
               draft: false, prerelease: false, make_latest: 'true'
             });

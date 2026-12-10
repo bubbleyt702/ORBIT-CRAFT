@@ -8,7 +8,7 @@ This is not a Bedrock port, browser clone, remote-play client, or Linux desktop 
 
 **Early foundation — not playable yet.**
 
-The first engineering target is a reproducible OpenOrbis-based native build. A successful native build only proves that our PS4 application can be compiled; it does not prove that a Java VM, LWJGL, or Minecraft can run.
+The first engineering target is a reproducible OpenOrbis-based native build. The initial app is a minimal SDL2-based PS4 startup shell using the same OpenOrbis + SDL2 build and packaging pattern as the working PS4 Calculator project. This is only the native app foundation; it does not prove that a Java VM, LWJGL, or Minecraft can run.
 
 ## Target platform
 
@@ -45,9 +45,9 @@ Each Minecraft version gets its own isolated instance directory. Shared game ass
 
 ## Build
 
-Pushes to `main` and manual workflow runs use GitHub Actions with the OpenOrbis toolchain. Build artifacts are attached to the workflow run.
+Pushes to `main` and manual workflow runs use GitHub Actions with OpenOrbis Toolchain v0.5.4 and the SDL2 PS4 port v1.0. The workflow follows the proven PS4 Calculator structure: native compilation, `create-fself`, SFO generation, GP4 creation, PKG build, package validation, artifact upload, and automatic GitHub Release publishing.
 
-The early CI bootstrap produces a native PS4 executable artifact. PKG packaging and a tested on-console v0.1 release are separate acceptance steps; neither is claimed complete until verified.
+The workflow is now configured, but its first run must pass before we can call the package build successful. The resulting PKG must then be installed and tested on the PS4 before v0.1 is considered verified.
 
 ## Milestones
 

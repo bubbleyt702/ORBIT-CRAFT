@@ -6,7 +6,7 @@ This is not a Bedrock port, browser clone, remote-play client, or Linux desktop 
 
 ## Current status
 
-**v0.3 development — instance folder setup and scanning implemented; awaiting GitHub Actions build and PS4 hardware verification. Not playable yet.**
+**v0.6 development — SDL2 graphics capability probe added; awaiting GitHub Actions build and PS4 hardware verification. Java runtime and Minecraft support are not yet implemented.**
 
 The first engineering target is a reproducible OpenOrbis-based native build. The initial app is a minimal SDL2-based PS4 startup shell using the same OpenOrbis + SDL2 build and packaging pattern as the working PS4 Calculator project. This is only the native app foundation; it does not prove that a Java VM, LWJGL, or Minecraft can run.
 
@@ -20,10 +20,10 @@ The first engineering target is a reproducible OpenOrbis-based native build. The
 
 ## Data layout
 
-The launcher will use a Minecraft-like directory layout under `/data/ORBIT CRAFT/`:
+The launcher will use a Minecraft-like directory layout under `/data/ORBIT_CRAFT/`:
 
 ```text
-/data/ORBIT CRAFT/
+/data/ORBIT_CRAFT/
 ├── assets/
 ├── libraries/
 ├── versions/
@@ -55,10 +55,10 @@ The workflow builds and validates the PKG, uploads an artifact, and publishes se
 |---|---|
 | v0.1 | Native PS4 app foundation and installable PKG, verified on hardware |
 | v0.2 | Launcher shell and navigation |
-| v0.3 | Create and scan the Minecraft-like HDD directory layout (implemented; hardware verification pending) |
+| v0.3 | Create and scan the Minecraft-like HDD directory layout (PS4 verified in v0.4) |
 | v0.4 | Java runtime integration investigation |
 | v0.5 | Execute a Java test program on PS4 |
-| v0.6 | Graphics backend proof of concept |
+| v0.6 | SDL2 accelerated-renderer, texture-upload, render-target, and animated textured-quad proof of concept |
 | v0.7 | Minecraft 1.8.9 client integration |
 | v0.8 | Reach the Minecraft main menu |
 | v0.9 | Local profile and world loading |

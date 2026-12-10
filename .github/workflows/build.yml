@@ -38,7 +38,7 @@ jobs:
             const {owner, repo} = context.repo;
             const res = await github.rest.repos.listReleases({owner, repo, per_page: 100});
             const versions = res.data
-              .map(r => r.tag_name.match(/^v(\\d+)\\.(\\d+)$/))
+              .map(r => r.tag_name.match(/^v(\d+)\.(\d+)$/))
               .filter(Boolean)
               .map(m => [Number(m[1]), Number(m[2])]);
             let major = 0, minor = 1;

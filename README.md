@@ -6,7 +6,7 @@ This is not a Bedrock port, browser clone, remote-play client, or Linux desktop 
 
 ## Current status
 
-**Early foundation — not playable yet.**
+**v0.3 development — instance folder setup and scanning implemented; awaiting GitHub Actions build and PS4 hardware verification. Not playable yet.**
 
 The first engineering target is a reproducible OpenOrbis-based native build. The initial app is a minimal SDL2-based PS4 startup shell using the same OpenOrbis + SDL2 build and packaging pattern as the working PS4 Calculator project. This is only the native app foundation; it does not prove that a Java VM, LWJGL, or Minecraft can run.
 
@@ -47,7 +47,7 @@ Each Minecraft version gets its own isolated instance directory. Shared game ass
 
 Pushes to `main` and manual workflow runs use GitHub Actions with OpenOrbis Toolchain v0.5.4 and the SDL2 PS4 port v1.0. The workflow follows the proven PS4 Calculator structure: native compilation, `create-fself`, SFO generation, GP4 creation, PKG build, package validation, artifact upload, and automatic GitHub Release publishing.
 
-The workflow is now configured, but its first run must pass before we can call the package build successful. The resulting PKG must then be installed and tested on the PS4 before v0.1 is considered verified.
+The workflow builds and validates the PKG, uploads an artifact, and publishes sequential releases. A successful Actions run confirms packaging only; each new version still requires installation and testing on the PS4.
 
 ## Milestones
 
@@ -55,7 +55,7 @@ The workflow is now configured, but its first run must pass before we can call t
 |---|---|
 | v0.1 | Native PS4 app foundation and installable PKG, verified on hardware |
 | v0.2 | Launcher shell and navigation |
-| v0.3 | Create and scan the Minecraft-like HDD directory layout |
+| v0.3 | Create and scan the Minecraft-like HDD directory layout (implemented; hardware verification pending) |
 | v0.4 | Java runtime integration investigation |
 | v0.5 | Execute a Java test program on PS4 |
 | v0.6 | Graphics backend proof of concept |

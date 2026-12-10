@@ -11,6 +11,10 @@
 
 static const int W=1280,H=720;
 static const char* ROOT="/data/ORBIT_CRAFT";
+static const char* JAVA8_HOME="/data/ORBIT_CRAFT/runtimes/java8";
+static bool java8ExecutableFound=false;
+static bool java8VersionConfirmed=false;
+static char java8Version[48]="NOT INSTALLED";
 static char setupFailure[160]="";
 static int setupErrno=0;
 static char instances[32][64];
@@ -32,10 +36,10 @@ static void box(SDL_Renderer*r,int x,int y,int w,int h,SDL_Color c,bool edge=fal
 static const unsigned char* glyph(char c){
  static const unsigned char z[7]={0,0,0,0,0,0,0};
  static const unsigned char d[10][7]={{14,17,19,21,25,17,14},{4,12,4,4,4,4,14},{14,17,1,2,4,8,31},{30,1,1,14,1,1,30},{2,6,10,18,31,2,2},{31,16,16,30,1,1,30},{6,8,16,30,17,17,14},{31,1,2,4,8,8,8},{14,17,17,14,17,17,14},{14,17,17,15,1,2,12}};
- static const unsigned char A[7]={14,17,17,31,17,17,17},B[7]={30,17,17,30,17,17,30},C[7]={14,17,16,16,16,17,14},D[7]={30,17,17,17,17,17,30},E[7]={31,16,16,30,16,16,31},F[7]={31,16,16,30,16,16,16},G[7]={14,17,16,23,17,17,15},H[7]={17,17,17,31,17,17,17},I[7]={14,4,4,4,4,4,14},L[7]={16,16,16,16,16,16,31},M[7]={17,27,21,21,17,17,17},N[7]={17,25,25,21,19,19,17},O[7]={14,17,17,17,17,17,14},P[7]={30,17,17,30,16,16,16},R[7]={30,17,17,30,20,18,17},S[7]={15,16,16,14,1,1,30},T[7]={31,4,4,4,4,4,4},U[7]={17,17,17,17,17,17,14},V[7]={17,17,17,17,17,10,4},Y[7]={17,17,10,4,4,4,4};
+ static const unsigned char A[7]={14,17,17,31,17,17,17},J[7]={7,2,2,2,18,18,12},B[7]={30,17,17,30,17,17,30},C[7]={14,17,16,16,16,17,14},D[7]={30,17,17,17,17,17,30},E[7]={31,16,16,30,16,16,31},F[7]={31,16,16,30,16,16,16},G[7]={14,17,16,23,17,17,15},H[7]={17,17,17,31,17,17,17},I[7]={14,4,4,4,4,4,14},L[7]={16,16,16,16,16,16,31},M[7]={17,27,21,21,17,17,17},N[7]={17,25,25,21,19,19,17},O[7]={14,17,17,17,17,17,14},P[7]={30,17,17,30,16,16,16},R[7]={30,17,17,30,20,18,17},S[7]={15,16,16,14,1,1,30},T[7]={31,4,4,4,4,4,4},U[7]={17,17,17,17,17,17,14},V[7]={17,17,17,17,17,10,4},Y[7]={17,17,10,4,4,4,4};
  static const unsigned char dash[7]={0,0,0,31,0,0,0},dot[7]={0,0,0,0,0,12,12},colon[7]={0,12,12,0,12,12,0};
  if(c>='0'&&c<='9')return d[c-'0'];
- switch(c){case'A':return A;case'B':return B;case'C':return C;case'D':return D;case'E':return E;case'F':return F;case'G':return G;case'H':return H;case'I':return I;case'L':return L;case'M':return M;case'N':return N;case'O':return O;case'P':return P;case'R':return R;case'S':return S;case'T':return T;case'U':return U;case'V':return V;case'Y':return Y;case'-':return dash;case'.':return dot;case':':return colon;default:return z;}
+ switch(c){case'A':return A;case'J':return J;case'B':return B;case'C':return C;case'D':return D;case'E':return E;case'F':return F;case'G':return G;case'H':return H;case'I':return I;case'L':return L;case'M':return M;case'N':return N;case'O':return O;case'P':return P;case'R':return R;case'S':return S;case'T':return T;case'U':return U;case'V':return V;case'Y':return Y;case'-':return dash;case'.':return dot;case':':return colon;default:return z;}
 }
 static void drawText(SDL_Renderer*r,const char*s,int x,int y,int scale,SDL_Color c){SDL_SetRenderDrawColor(r,c.r,c.g,c.b,255);for(;*s;s++,x+=6*scale){const unsigned char*g=glyph(*s);for(int yy=0;yy<7;yy++)for(int xx=0;xx<5;xx++)if(g[yy]&(1<<(4-xx))){SDL_Rect p{x+xx*scale,y+yy*scale,scale,scale};SDL_RenderFillRect(r,&p);}}}
 
@@ -79,16 +83,60 @@ static bool createInstance(const char*version){
 
 static bool setupFolders(){
  setupFailure[0]=0;setupErrno=0;
- const char*shared[]={"assets","libraries","versions","instance"};
+ const char*shared[]={"assets","libraries","versions","instance","runtimes","runtime-tests"};
  if(!ensureDir(ROOT))return false;
  for(const char*d:shared){char p[512];snprintf(p,sizeof(p),"%s/%s",ROOT,d);if(!ensureDir(p))return false;}
  if(!createInstance("1.8.9"))return false;
+ char javaHome[512];snprintf(javaHome,sizeof(javaHome),"%s",JAVA8_HOME);
+ if(!ensureDir(javaHome))return false;
+ char runtimeInfo[640];
+ snprintf(runtimeInfo,sizeof(runtimeInfo),"%s/runtime.json",JAVA8_HOME);
+ const char*runtimeJson="{\\n  \"runtime\": \"Orbis OpenJDK 8\",\\n  \"javaHome\": \"/data/ORBIT_CRAFT/runtimes/java8\",\\n  \"expectedMajor\": 8,\\n  \"status\": \"external-runtime-required\"\\n}\\n";
+ if(!ensureFile(runtimeInfo,runtimeJson))return false;
+ char hello[640];snprintf(hello,sizeof(hello),"%s/runtime-tests/Hello.java",ROOT);
+ const char*helloSource="public final class Hello {\\n  public static void main(String[] args) {\\n    System.out.println(\"ORBIT_CRAFT_JAVA8_TEST_OK\");\\n    System.out.println(System.getProperty(\"java.version\"));\\n    System.out.println(System.getProperty(\"java.vm.name\"));\\n  }\\n}\\n";
+ if(!ensureFile(hello,helloSource))return false;
  char info[512];snprintf(info,sizeof(info),"%s/ORBIT_CRAFT_INFO.txt",ROOT);
- if(!ensureFile(info,"ORBIT CRAFT data directory\\nPath: /data/ORBIT_CRAFT\\nDefault instance: instance/1.8.9\\n"))return false;
+ if(!ensureFile(info,"ORBIT CRAFT data directory\\nPath: /data/ORBIT_CRAFT\\nDefault instance: instance/1.8.9\\nJava target: 8\\n"))return false;
  DIR*verify=opendir(ROOT);
  if(!verify){setupErrno=errno;snprintf(setupFailure,sizeof(setupFailure),"%s",ROOT);return false;}
  closedir(verify);
  return true;
+}
+
+static void probeJava8Runtime(){
+ java8ExecutableFound=false;
+ java8VersionConfirmed=false;
+ strcpy(java8Version,"NOT INSTALLED");
+ char javaBin[640];snprintf(javaBin,sizeof(javaBin),"%s/bin/java",JAVA8_HOME);
+ struct stat st{};
+ if(stat(javaBin,&st)!=0 || !S_ISREG(st.st_mode) || !(st.st_mode&(S_IXUSR|S_IXGRP|S_IXOTH))){
+   logLine("JAVA8_RUNTIME_NOT_FOUND");
+   return;
+ }
+ java8ExecutableFound=true;
+ char releasePath[640];snprintf(releasePath,sizeof(releasePath),"%s/release",JAVA8_HOME);
+ FILE*f=fopen(releasePath,"r");
+ if(!f){strcpy(java8Version,"RELEASE FILE MISSING");logLine("JAVA8_RELEASE_FILE_MISSING");return;}
+ char line[256];
+ while(fgets(line,sizeof(line),f)){
+   if(strncmp(line,"JAVA_VERSION=",13)==0){
+     char*value=strchr(line,'"');
+     if(value){
+       value++;
+       char*end=strchr(value,'"');
+       if(end)*end=0;
+       snprintf(java8Version,sizeof(java8Version),"%s",value);
+       if(strncmp(value,"1.8",3)==0 || strncmp(value,"8.",2)==0){
+         java8VersionConfirmed=true;
+         logLine("JAVA8_VERSION_CONFIRMED_FROM_RELEASE");
+       }else logLine("JAVA8_VERSION_MISMATCH");
+     }
+     break;
+   }
+ }
+ fclose(f);
+ if(!java8VersionConfirmed && strcmp(java8Version,"RELEASE FILE MISSING")!=0)strcpy(java8Version,"VERSION NOT JAVA 8");
 }
 
 static void runGraphicsProbe(SDL_Renderer*r){
@@ -151,7 +199,7 @@ static void scanInstances(){
 }
 
 int main(int,char**){
- logLine("ORBIT_CRAFT_V06: ENTRY");
+ logLine("ORBIT_CRAFT_V08: ENTRY");
  if(SDL_Init(SDL_INIT_VIDEO)!=0){logLine("SDL_INIT_FAILED");stayAlive();}
  OrbisUserServiceInitializeParams up{};up.priority=ORBIS_KERNEL_PRIO_FIFO_LOWEST;
  int uid=-1;if(sceUserServiceInitialize(&up)==0)sceUserServiceGetInitialUser(&uid);
@@ -159,7 +207,7 @@ int main(int,char**){
  int pad=uid>=0?scePadOpen(uid,ORBIS_PAD_PORT_TYPE_STANDARD,0,nullptr):-1;
  if(pad<0)logLine("PAD_OPEN_FAILED");
  foldersReady=setupFolders();
- if(foldersReady){logLine("FOLDERS_READY: /data/ORBIT_CRAFT");scanInstances();}else {char msg[256];snprintf(msg,sizeof(msg),"FOLDER_SETUP_FAILED errno=%d path=%s",setupErrno,setupFailure);logLine(msg);}
+ if(foldersReady){logLine("FOLDERS_READY: /data/ORBIT_CRAFT");probeJava8Runtime();scanInstances();}else {char msg[256];snprintf(msg,sizeof(msg),"FOLDER_SETUP_FAILED errno=%d path=%s",setupErrno,setupFailure);logLine(msg);}
 
  SDL_Window*w=SDL_CreateWindow("ORBIT CRAFT",SDL_WINDOWPOS_CENTERED,SDL_WINDOWPOS_CENTERED,W,H,SDL_WINDOW_SHOWN);
  if(!w){logLine("WINDOW_CREATE_FAILED");stayAlive();}
@@ -197,26 +245,26 @@ int main(int,char**){
      if(active)drawText(r,"SELECTED",490,y+12,2,col(110,195,255));
    }
    box(r,700,160,470,385,col(10,18,34));box(r,700,160,470,385,col(45,100,160),true);
-   drawText(r,"GRAPHICS TEST",730,185,3,col(115,180,245));
-   drawText(r,graphicsAccelerated?"GPU ACCELERATED":"SOFTWARE RENDERER",730,230,2,graphicsAccelerated?col(100,220,160):col(255,190,100));
-   drawText(r,graphicsTexturePass?"TEXTURE UPLOAD PASS":"TEXTURE UPLOAD FAIL",730,265,2,graphicsTexturePass?col(100,220,160):col(255,110,110));
-   drawText(r,renderTargetPass?"RENDER TARGET PASS":"RENDER TARGET NO",730,298,2,renderTargetPass?col(100,220,160):col(255,190,100));
-   drawText(r,"ROTATING TEST TEXTURE",730,335,2,col(150,185,225));
+   drawText(r,"JAVA 8 RUNTIME",730,185,3,col(115,180,245));
+   drawText(r,java8VersionConfirmed?"JAVA 8 FOUND":(java8ExecutableFound?"JAVA 8 CHECK FAILED":"JAVA 8 NOT FOUND"),730,230,2,java8VersionConfirmed?col(100,220,160):col(255,190,100));
+   drawText(r,java8VersionConfirmed?"VERSION 1.8 CONFIRMED":"RUNTIME NOT VERIFIED",730,265,2,java8VersionConfirmed?col(100,220,160):col(255,190,100));
+   drawText(r,"JAVA EXECUTION NOT TESTED",730,298,2,col(255,190,100));
+   drawText(r,"JAVA 8 TEST SOURCE CREATED",730,335,2,col(150,185,225));
    if(graphicsTexture){
      SDL_Rect dst{845,370,150,150};
      double angle=static_cast<double>(SDL_GetTicks()%12000)*0.03;
      graphicsDrawPass=(SDL_RenderCopyEx(r,graphicsTexture,nullptr,&dst,angle,nullptr,SDL_FLIP_NONE)==0);
    }else graphicsDrawPass=false;
-   drawText(r,graphicsDrawPass?"DRAW TEST PASS":"DRAW TEST FAIL",730,515,2,graphicsDrawPass?col(100,220,160):col(255,110,110));
+   drawText(r,"JAVA8 HOME: RUNTIMES/JAVA8",730,515,2,col(150,185,225));
    drawText(r,"TRIANGLE RESCAN",104,570,2,col(115,155,205));
    drawText(r,"OPTIONS EXIT",430,570,2,col(115,155,205));
-   drawText(r,"V0.6 - GRAPHICS BACKEND PROOF",104,600,2,col(80,115,160));
+   drawText(r,"V0.8 - JAVA 8 RUNTIME FOUNDATION",104,600,2,col(80,115,160));
    SDL_RenderPresent(r);SDL_Delay(16);
  }
- logLine("ORBIT_CRAFT_V06: EXIT_REQUESTED");
+ logLine("ORBIT_CRAFT_V08: EXIT_REQUESTED");
  if(pad>=0)scePadClose(pad);
  if(graphicsTexture)SDL_DestroyTexture(graphicsTexture);
  SDL_DestroyRenderer(r);SDL_DestroyWindow(w);SDL_Quit();
- logLine("ORBIT_CRAFT_V06: SDL_CLEANUP_DONE");
+ logLine("ORBIT_CRAFT_V08: SDL_CLEANUP_DONE");
  stayAlive();
 }

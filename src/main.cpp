@@ -13,6 +13,11 @@ static void logLine(const char* message) {
     if (file) { std::fprintf(file, "%s\n", message); std::fclose(file); }
 }
 
+// Match the proven PS4 Calculator shutdown behavior: do not return from main.
+static void stayAlive() {
+    for (;;) SDL_Delay(1000);
+}
+
 static void fill(SDL_Renderer* renderer, int x, int y, int w, int h,
                  Uint8 r, Uint8 g, Uint8 b) {
     SDL_Rect rect{x, y, w, h};
@@ -109,9 +114,18 @@ int main(int, char**) {
     }
 
     logLine("ORBIT_CRAFT: EXIT_REQUESTED");
-    if (pad >= 0) scePadClose(pad);
+    if (pad >= 0) {
+        scePadClose(pad);
+        logLine("ORBIT_CRAFT: PAD_CLOSED");
+    }
     SDL_DestroyRenderer(renderer);
+    logLine("ORBIT_CRAFT: RENDERER_DESTROYED");
     SDL_DestroyWindow(window);
+    logLine("ORBIT_CRAFT: WINDOW_DESTROYED");
     SDL_Quit();
-    return 0;
+    logLine("ORBIT_CRAFT: SDL_CLEANUP_DONE");
+
+    // Returning from main after SDL teardown can trigger a PS4 crash.
+    // Keep the process alive, matching the tested PS4 Calculator pattern.
+    stayAlive();
 }

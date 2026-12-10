@@ -7,6 +7,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <cstdint>
 
 static const int W=1280,H=720;
 static const char* ROOT="/data/ORBIT_CRAFT";
@@ -16,6 +17,12 @@ static char instances[32][64];
 static int instanceCount=0;
 static int selected=0;
 static bool foldersReady=false;
+static SDL_Texture* graphicsTexture=nullptr;
+static bool graphicsTexturePass=false;
+static bool renderTargetPass=false;
+static bool graphicsDrawPass=false;
+static const char* graphicsRendererName="UNKNOWN";
+static bool graphicsAccelerated=false;
 
 static void logLine(const char* s){FILE*f=fopen("/data/ORBIT CRAFT.log","a");if(f){fprintf(f,"%s\n",s);fclose(f);}}
 static void stayAlive(){for(;;)SDL_Delay(1000);}
@@ -84,6 +91,47 @@ static bool setupFolders(){
  return true;
 }
 
+static void runGraphicsProbe(SDL_Renderer*r){
+ SDL_RendererInfo info{};
+ if(SDL_GetRendererInfo(r,&info)==0){
+   graphicsRendererName=info.name?info.name:"UNKNOWN";
+   graphicsAccelerated=(info.flags&SDL_RENDERER_ACCELERATED)!=0;
+ }
+ SDL_PixelFormat* format=SDL_AllocFormat(SDL_PIXELFORMAT_ARGB8888);
+ if(format){
+   Uint32 pixels[96*96];
+   for(int y=0;y<96;y++)for(int x=0;x<96;x++){
+     bool light=((x/12)+(y/12))%2==0;
+     pixels[y*96+x]=SDL_MapRGBA(format,light?70:20,light?155:65,light?245:125,255);
+   }
+   graphicsTexture=SDL_CreateTexture(r,SDL_PIXELFORMAT_ARGB8888,SDL_TEXTUREACCESS_STATIC,96,96);
+   if(graphicsTexture && SDL_UpdateTexture(graphicsTexture,nullptr,pixels,96*sizeof(Uint32))==0)
+     graphicsTexturePass=true;
+   SDL_FreeFormat(format);
+ }
+ if(SDL_RenderTargetSupported(r)){
+   SDL_Texture* target=SDL_CreateTexture(r,SDL_PIXELFORMAT_ARGB8888,SDL_TEXTUREACCESS_TARGET,64,64);
+   if(target && SDL_SetRenderTarget(r,target)==0){
+     SDL_SetRenderDrawColor(r,25,45,75,255);
+     bool cleared=SDL_RenderClear(r)==0;
+     SDL_SetRenderDrawColor(r,80,190,245,255);
+     SDL_Rect mark{12,12,40,40};
+     bool drawn=SDL_RenderFillRect(r,&mark)==0;
+     bool restored=SDL_SetRenderTarget(r,nullptr)==0;
+     renderTargetPass=cleared&&drawn&&restored;
+   }
+   if(target)SDL_DestroyTexture(target);
+ }
+ graphicsDrawPass=graphicsTexturePass;
+ if(graphicsTexturePass)logLine("GRAPHICS_TEXTURE_UPLOAD_PASS");
+ else logLine("GRAPHICS_TEXTURE_UPLOAD_FAIL");
+ if(renderTargetPass)logLine("GRAPHICS_RENDER_TARGET_PASS");
+ else logLine("GRAPHICS_RENDER_TARGET_UNAVAILABLE_OR_FAILED");
+ char line[160];
+ snprintf(line,sizeof(line),"GRAPHICS_RENDERER=%s ACCELERATED=%d",graphicsRendererName,graphicsAccelerated?1:0);
+ logLine(line);
+}
+
 static void scanInstances(){
  instanceCount=0;
  char path[512];snprintf(path,sizeof(path),"%s/instance",ROOT);
@@ -103,7 +151,7 @@ static void scanInstances(){
 }
 
 int main(int,char**){
- logLine("ORBIT_CRAFT_V03: ENTRY");
+ logLine("ORBIT_CRAFT_V06: ENTRY");
  if(SDL_Init(SDL_INIT_VIDEO)!=0){logLine("SDL_INIT_FAILED");stayAlive();}
  OrbisUserServiceInitializeParams up{};up.priority=ORBIS_KERNEL_PRIO_FIFO_LOWEST;
  int uid=-1;if(sceUserServiceInitialize(&up)==0)sceUserServiceGetInitialUser(&uid);
@@ -119,6 +167,7 @@ int main(int,char**){
  if(!r)r=SDL_CreateRenderer(w,-1,0);
  if(!r){logLine("RENDERER_CREATE_FAILED");stayAlive();}
  SDL_RenderSetLogicalSize(r,W,H);
+ runGraphicsProbe(r);
  bool running=true;uint32_t previous=0;OrbisPadData state{};
  while(running){
    SDL_Event ev;while(SDL_PollEvent(&ev)){if(ev.type==SDL_QUIT)running=false;if(ev.type==SDL_KEYDOWN){if(ev.key.keysym.sym==SDLK_ESCAPE)running=false;else if(ev.key.keysym.sym==SDLK_UP&&selected>0)selected--;else if(ev.key.keysym.sym==SDLK_DOWN&&selected+1<instanceCount)selected++;else if(ev.key.keysym.sym==SDLK_F5)scanInstances();}}
@@ -138,23 +187,36 @@ int main(int,char**){
    drawText(r,foldersReady?"FOLDERS READY":"FOLDER SETUP FAILED",104,205,2,foldersReady?col(100,220,160):col(255,110,110));
    drawText(r,"STORAGE PATH: DATA ORBIT_CRAFT",104,238,2,col(150,185,225));
    if(!foldersReady){char err[48];snprintf(err,sizeof(err),"ERROR CODE: %d",setupErrno);drawText(r,err,104,258,2,col(255,135,120));}
-   drawText(r,"GAME VERSION",104,260,2,col(110,145,190));
-   if(instanceCount==0)drawText(r,"NO INSTANCES FOUND",104,305,3,col(225,230,240));
-   for(int i=0;i<instanceCount&&i<7;i++){
-     int y=300+i*48;bool active=i==selected;
-     box(r,100,y,1070,38,active?col(22,83,143):col(18,29,48));
-     box(r,100,y,1070,38,active?col(90,165,235):col(37,65,99),true);
-     drawText(r,instances[i],124,y+13,2,col(240,246,255));
-     if(active)drawText(r,"SELECTED",970,y+13,2,col(110,195,255));
+   drawText(r,"GAME VERSION",104,278,2,col(110,145,190));
+   if(instanceCount==0)drawText(r,"NO INSTANCES FOUND",104,320,2,col(225,230,240));
+   for(int i=0;i<instanceCount&&i<5;i++){
+     int y=315+i*46;bool active=i==selected;
+     box(r,100,y,555,36,active?col(22,83,143):col(18,29,48));
+     box(r,100,y,555,36,active?col(90,165,235):col(37,65,99),true);
+     drawText(r,instances[i],124,y+12,2,col(240,246,255));
+     if(active)drawText(r,"SELECTED",490,y+12,2,col(110,195,255));
    }
+   box(r,700,160,470,385,col(10,18,34));box(r,700,160,470,385,col(45,100,160),true);
+   drawText(r,"GRAPHICS TEST",730,185,3,col(115,180,245));
+   drawText(r,graphicsAccelerated?"GPU ACCELERATED":"SOFTWARE RENDERER",730,230,2,graphicsAccelerated?col(100,220,160):col(255,190,100));
+   drawText(r,graphicsTexturePass?"TEXTURE UPLOAD PASS":"TEXTURE UPLOAD FAIL",730,265,2,graphicsTexturePass?col(100,220,160):col(255,110,110));
+   drawText(r,renderTargetPass?"RENDER TARGET PASS":"RENDER TARGET NO",730,298,2,renderTargetPass?col(100,220,160):col(255,190,100));
+   drawText(r,"ROTATING TEST TEXTURE",730,335,2,col(150,185,225));
+   if(graphicsTexture){
+     SDL_Rect dst{845,370,150,150};
+     double angle=static_cast<double>(SDL_GetTicks()%12000)*0.03;
+     graphicsDrawPass=(SDL_RenderCopyEx(r,graphicsTexture,nullptr,&dst,angle,nullptr,SDL_FLIP_NONE)==0);
+   }else graphicsDrawPass=false;
+   drawText(r,graphicsDrawPass?"DRAW TEST PASS":"DRAW TEST FAIL",730,515,2,graphicsDrawPass?col(100,220,160):col(255,110,110));
    drawText(r,"TRIANGLE RESCAN",104,570,2,col(115,155,205));
    drawText(r,"OPTIONS EXIT",430,570,2,col(115,155,205));
-   drawText(r,"V0.4 - STORAGE AND INSTANCE CHECK",104,600,2,col(80,115,160));
+   drawText(r,"V0.6 - GRAPHICS BACKEND PROOF",104,600,2,col(80,115,160));
    SDL_RenderPresent(r);SDL_Delay(16);
  }
- logLine("ORBIT_CRAFT_V03: EXIT_REQUESTED");
+ logLine("ORBIT_CRAFT_V06: EXIT_REQUESTED");
  if(pad>=0)scePadClose(pad);
+ if(graphicsTexture)SDL_DestroyTexture(graphicsTexture);
  SDL_DestroyRenderer(r);SDL_DestroyWindow(w);SDL_Quit();
- logLine("ORBIT_CRAFT_V03: SDL_CLEANUP_DONE");
+ logLine("ORBIT_CRAFT_V06: SDL_CLEANUP_DONE");
  stayAlive();
 }

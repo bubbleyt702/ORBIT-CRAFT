@@ -1,0 +1,130 @@
+name: Build ORBIT CRAFT
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: orbit-craft-release
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Cache OpenOrbis toolchain and SDL2 archive
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/oo
+            oo.tar.gz
+            SDL2.tar.gz
+          key: orbit-craft-oo054-sdl10-v1
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y make curl libicu-dev clang lld python3 librsvg2-bin imagemagick
+      - name: Install libssl1.1 for PkgTool.Core
+        run: |
+          url="https://archive.ubuntu.com/ubuntu/pool/main/o/openssl/libssl1.1_1.1.1f-1ubuntu2.24_amd64.deb"
+          curl -fL --retry 3 --retry-delay 2 "$url" -o libssl1.1.deb
+          sudo dpkg -i libssl1.1.deb
+      - name: Calculate next ORBIT CRAFT version
+        id: version
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const {owner, repo} = context.repo;
+            const res = await github.rest.repos.listReleases({owner, repo, per_page: 100});
+            const versions = res.data
+              .map(r => r.tag_name.match(/^v(\d+)\.(\d+)$/))
+              .filter(Boolean)
+              .map(m => [Number(m[1]), Number(m[2])]);
+            let major = 0, minor = 0;
+            if (versions.length) {
+              versions.sort((a,b) => b[0]-a[0] || b[1]-a[1]);
+              major = versions[0][0];
+              minor = versions[0][1] + 1;
+              if (major === 0 && minor > 9) { major = 1; minor = 0; }
+              else if (major > 0 && minor > 12) { major++; minor = 0; }
+            }
+            const version = `v${major}.${minor}`;
+            const sfoVersion = `${String(major).padStart(2,'0')}.${String(minor).padStart(2,'0')}`;
+            core.setOutput('version', version);
+            core.setOutput('sfo_version', sfoVersion);
+            core.notice(`Next ORBIT CRAFT release: ${version}`);
+      - name: Download OpenOrbis Toolchain v0.5.4
+        run: |
+          if [ ! -s oo.tar.gz ]; then curl -fsSL https://github.com/OpenOrbis/OpenOrbis-PS4-Toolchain/releases/download/v0.5.4/toolchain-llvm-18.tar.gz -o oo.tar.gz; fi
+          mkdir -p "$HOME/oo"
+          if ! find "$HOME/oo" -name link.x -print -quit | grep -q .; then tar -xzf oo.tar.gz -C "$HOME/oo"; fi
+          root="$(dirname "$(find "$HOME/oo" -name link.x -print -quit)")"
+          test -n "$root"
+          echo "OO_PS4_TOOLCHAIN=$root" >> "$GITHUB_ENV"
+      - name: Install SDL2 PS4 port v1.0
+        run: |
+          if [ ! -s SDL2.tar.gz ]; then curl -fsSL https://github.com/OpenOrbis/SDL-PS4/releases/download/v1.0/SDL2.tar.gz -o SDL2.tar.gz; fi
+          tar -xzf SDL2.tar.gz -C "$OO_PS4_TOOLCHAIN"
+      - name: Prepare package assets and system modules
+        run: |
+          mkdir -p sce_sys/about sce_module
+          rsvg-convert -w 512 -h 512 assets/icon0.svg -o sce_sys/icon0-rgba.png
+          convert sce_sys/icon0-rgba.png -background black -alpha remove -alpha off -depth 8 PNG24:sce_sys/icon0.png
+          rm sce_sys/icon0-rgba.png
+          file sce_sys/icon0.png | grep -E '512 x 512, 8-bit/color RGB'
+          rs="$(find "$OO_PS4_TOOLCHAIN" -name right.sprx -print -quit)"
+          test -n "$rs"
+          cp "$rs" sce_sys/about/right.sprx
+          libc="$(find "$OO_PS4_TOOLCHAIN" -type f -name libc.prx -print -quit)"
+          fios="$(find "$OO_PS4_TOOLCHAIN" -type f -name libSceFios2.prx -print -quit)"
+          test -n "$libc" && test -n "$fios"
+          cp "$libc" sce_module/libc.prx
+          cp "$fios" sce_module/libSceFios2.prx
+      - name: Build and validate PKG
+        run: |
+          clangxx="$(find "$OO_PS4_TOOLCHAIN" -type f -name clang++ -print -quit)"
+          lld="$(find "$OO_PS4_TOOLCHAIN" -type f -name ld.lld -print -quit)"
+          make CXX="${clangxx:-clang++}" LD="${lld:-ld.lld}" VERSION="${{ steps.version.outputs.sfo_version }}"
+          pkg="IV0000-ORBT00001_00-ORBITCRAFT00001.pkg"
+          test -s "$pkg"
+          "$OO_PS4_TOOLCHAIN/bin/linux/PkgTool.Core" pkg_validate --verbose "$pkg"
+          "$OO_PS4_TOOLCHAIN/bin/linux/PkgTool.Core" pkg_listentries "$pkg" > pkg-entries.txt
+          cat pkg-entries.txt
+          "$OO_PS4_TOOLCHAIN/bin/linux/PkgTool.Core" pkg_extract --verbose "$pkg" extracted
+          test -s extracted/uroot/eboot.bin
+          test -s extracted/uroot/sce_sys/about/right.sprx
+          test -s extracted/uroot/sce_module/libc.prx
+          test -s extracted/uroot/sce_module/libSceFios2.prx
+          grep -q PARAM_SFO pkg-entries.txt
+          grep -q ICON0_PNG pkg-entries.txt
+          mv "$pkg" "ORBIT-CRAFT-${{ steps.version.outputs.version }}.pkg"
+      - name: Upload PKG artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ORBIT-CRAFT-${{ steps.version.outputs.version }}
+          path: ORBIT-CRAFT-${{ steps.version.outputs.version }}.pkg
+          if-no-files-found: error
+          retention-days: 30
+      - name: Publish GitHub Release
+        uses: actions/github-script@v7
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        with:
+          script: |
+            const fs = require('fs');
+            const {owner, repo} = context.repo;
+            const version = process.env.VERSION;
+            const fileName = `ORBIT-CRAFT-${version}.pkg`;
+            const release = await github.rest.repos.createRelease({
+              owner, repo, tag_name: version, name: `ORBIT CRAFT ${version}`,
+              body: `ORBIT CRAFT ${version}\\n\\nNative PS4 launcher foundation. Java runtime and Minecraft support are not yet implemented.`,
+              target_commitish: context.payload.repository.default_branch,
+              draft: false, prerelease: false, make_latest: 'true'
+            });
+            const data = fs.readFileSync(fileName);
+            await github.rest.repos.uploadReleaseAsset({
+              owner, repo, release_id: release.data.id, name: fileName, data,
+              headers: {'content-type':'application/octet-stream','content-length':data.length}
+            });
+            core.notice(`Published ${version}`);
